@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.utils import timezone
 
-from accounts.models import CompanyVisit, EmailVerificationToken, FavoriteCompany, PageView, PasswordResetToken, SavedList, SavedScreenerFilter, UserOperation
+from accounts.models import CompanyVisit, EmailVerificationToken, FavoriteCompany, IndicatorAlert, PageView, PasswordResetToken, SavedList, SavedScreenerFilter, UserOperation
 from quotes.models import LookupLog
 
 User = get_user_model()
@@ -1675,6 +1675,40 @@ class TestAdminDashboard:
         )
         assert test_user["visits_count"] == 2
 
+    def test_dashboard_counts_every_alert_ever_created(self, superuser_client, user):
+        """Alerts are deleted when they fire or when their owner removes them,
+        so the lifetime total must outlive the rows."""
+        for ticker in ("PETR4", "VALE3", "WEGE3"):
+            IndicatorAlert.objects.create(
+                user=user, ticker=ticker, indicator="pe10",
+                comparison="lte", threshold=10,
+            )
+        IndicatorAlert.objects.filter(ticker="WEGE3").delete()
+
+        response = superuser_client.get("/api/auth/admin/dashboard/")
+
+        assert response.json()["alerts_created_count"] == 3
+
+    def test_dashboard_counts_active_alerts_only(self, superuser_client, user):
+        """A paused alert still exists but is not being evaluated."""
+        for ticker in ("PETR4", "VALE3", "WEGE3"):
+            IndicatorAlert.objects.create(
+                user=user, ticker=ticker, indicator="pe10",
+                comparison="lte", threshold=10,
+            )
+        IndicatorAlert.objects.filter(ticker="VALE3").update(active=False)
+        IndicatorAlert.objects.filter(ticker="WEGE3").delete()
+
+        response = superuser_client.get("/api/auth/admin/dashboard/")
+
+        assert response.json()["active_alerts_count"] == 1
+
+    def test_dashboard_reports_zero_alerts_before_any_exist(self, superuser_client):
+        data = superuser_client.get("/api/auth/admin/dashboard/").json()
+
+        assert data["alerts_created_count"] == 0
+        assert data["active_alerts_count"] == 0
+
     def test_dashboard_top_pages_returns_top_ten_only(self, superuser_client):
         for index in range(15):
             for _ in range(index + 1):
@@ -1740,6 +1774,8 @@ class TestAdminDashboard:
         The MCP usage section adds four fixed queries (period aggregate, tool
         ranking, client ranking, daily series). See TestAdminDashboardMcpStats
         for the proof that they stay constant as MCP traffic grows.
+        The alert cards add two more fixed queries: the lifetime tally and the
+        count of active alerts.
         """
         from django.test.utils import CaptureQueriesContext
         from django.db import connection
@@ -1754,9 +1790,10 @@ class TestAdminDashboard:
         assert response.status_code == 200
         query_count = len(context)
         # Allow some overhead for auth/session, but the core dashboard
-        # queries must be consolidated. 15 is generous; before fix it was 25+.
-        assert query_count <= 19, (
-            f"Dashboard used {query_count} queries, expected <= 19. "
+        # queries must be consolidated. Before the fix it was 25+ and grew
+        # with every period added.
+        assert query_count <= 21, (
+            f"Dashboard used {query_count} queries, expected <= 21. "
             f"Queries: {[q['sql'][:80] for q in context]}"
         )
 

@@ -27,7 +27,7 @@ from .email_subjects import VERIFICATION_SUBJECTS, WELCOME_SUBJECTS, share_strin
 from .languages import resolve_user_language
 from datetime import date, timedelta
 
-from .models import AlertNotification, CompanyVisit, EmailVerificationToken, FavoriteCompany, IndicatorAlert, PageView, PasswordResetToken, RevisitSchedule, SavedList, SavedScreenerFilter, SUPPORTED_LANGUAGES, UserOperation
+from .models import AlertNotification, CompanyVisit, EmailVerificationToken, FavoriteCompany, IndicatorAlert, LifetimeCounter, PageView, PasswordResetToken, RevisitSchedule, SavedList, SavedScreenerFilter, SUPPORTED_LANGUAGES, UserOperation
 from .serializers import (
     ChangeEmailSerializer,
     ChangePasswordSerializer,
@@ -1276,6 +1276,12 @@ class AdminDashboardView(APIView):
             "mcp": self._get_mcp_stats(boundaries),
             "favorites_count": FavoriteCompany.objects.count(),
             "saved_lists_count": SavedList.objects.count(),
+            # Not a row count: alerts are deleted once they fire, so the
+            # table only holds the ones still pending.
+            "alerts_created_count": LifetimeCounter.value_of(
+                LifetimeCounter.INDICATOR_ALERTS_CREATED,
+            ),
+            "active_alerts_count": IndicatorAlert.objects.filter(active=True).count(),
         })
 
     def _get_user_stats(self, boundaries):
