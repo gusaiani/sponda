@@ -106,6 +106,8 @@ function makeDashboardData(overrides: Record<string, unknown> = {}) {
     mcp: makeMcpStats(),
     favorites_count: 0,
     saved_lists_count: 0,
+    alerts_created_count: 0,
+    active_alerts_count: 0,
     ...overrides,
   };
 }
@@ -163,6 +165,45 @@ describe("AdminDashboardPage — users section", () => {
 
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("someone@example.com")).toBeNull();
+  });
+});
+
+describe("AdminDashboardPage: alert overview cards", () => {
+  beforeEach(() => {
+    authState.isAuthenticated = true;
+    authState.isSuperuser = true;
+    authState.isLoading = false;
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the lifetime count of created alerts in its own card", async () => {
+    mockDashboardResponse(makeDashboardData({ alerts_created_count: 20, active_alerts_count: 7 }));
+    render(<AdminDashboardPage />);
+
+    const label = await screen.findByText("Alertas criados");
+    expect(within(label.parentElement as HTMLElement).getByText("20")).toBeTruthy();
+  });
+
+  it("shows the count of currently active alerts in its own card", async () => {
+    mockDashboardResponse(makeDashboardData({ alerts_created_count: 20, active_alerts_count: 7 }));
+    render(<AdminDashboardPage />);
+
+    const label = await screen.findByText("Alertas ativos");
+    expect(within(label.parentElement as HTMLElement).getByText("7")).toBeTruthy();
+  });
+
+  it("formats large alert counts with the locale number formatter", async () => {
+    mockDashboardResponse(makeDashboardData({ alerts_created_count: 1234, active_alerts_count: 5678 }));
+    render(<AdminDashboardPage />);
+
+    const createdLabel = await screen.findByText("Alertas criados");
+    expect(within(createdLabel.parentElement as HTMLElement).getByText("1.234")).toBeTruthy();
+    const activeLabel = screen.getByText("Alertas ativos");
+    expect(within(activeLabel.parentElement as HTMLElement).getByText("5.678")).toBeTruthy();
   });
 });
 

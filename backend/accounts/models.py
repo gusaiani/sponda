@@ -4,7 +4,8 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
+from django.db.models import F
 from django.utils import timezone
 
 
@@ -255,6 +256,39 @@ class RevisitSchedule(models.Model):
         return secrets.token_urlsafe(24)
 
 
+class LifetimeCounter(models.Model):
+    """A running total of things whose rows do not outlive them.
+
+    Counting rows answers "how many exist now". It cannot answer "how many
+    were ever created" for a table that deletes as part of normal operation,
+    so those totals are tallied here as the events happen.
+    """
+
+    INDICATOR_ALERTS_CREATED = "indicator_alerts_created"
+
+    name = models.CharField(max_length=64, unique=True)
+    value = models.PositiveBigIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.name}: {self.value}"
+
+    @classmethod
+    def increment(cls, name):
+        """Add one to ``name``, creating the counter on first use.
+
+        The addition happens in the database, so concurrent increments cannot
+        overwrite each other.
+        """
+        cls.objects.get_or_create(name=name)
+        cls.objects.filter(name=name).update(value=F("value") + 1)
+
+    @classmethod
+    def value_of(cls, name):
+        """Return the current total for ``name``, zero if never incremented."""
+        counter = cls.objects.filter(name=name).first()
+        return counter.value if counter else 0
+
+
 class IndicatorAlert(models.Model):
     """A user-saved threshold on a company indicator.
 
@@ -314,6 +348,19 @@ class IndicatorAlert(models.Model):
     def __str__(self):
         operator = "<=" if self.comparison == self.COMPARISON_LTE else ">="
         return f"{self.user.email} {self.ticker} {self.indicator} {operator} {self.threshold}"
+
+    def save(self, *args, **kwargs):
+        """Persist the alert, tallying it the first time it is stored.
+
+        Alerts are deleted when they fire and when their owner removes them,
+        so the tally is the only lasting record that one was created. The
+        insert and the increment commit together or not at all.
+        """
+        is_being_created = self._state.adding
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if is_being_created:
+                LifetimeCounter.increment(LifetimeCounter.INDICATOR_ALERTS_CREATED)
 
     def clean(self):
         super().clean()

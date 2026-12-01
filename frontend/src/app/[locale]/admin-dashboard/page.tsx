@@ -103,6 +103,8 @@ interface DashboardData {
   mcp?: McpStats;
   favorites_count: number;
   saved_lists_count: number;
+  alerts_created_count: number;
+  active_alerts_count: number;
 }
 
 const PERIOD_LABELS: Record<string, string> = {
@@ -188,6 +190,8 @@ export default function AdminDashboardPage() {
         <OverviewCard label="Usuários" value={dashboardData.signup_stats.total} locale={locale} />
         <OverviewCard label="Favoritos" value={dashboardData.favorites_count} locale={locale} />
         <OverviewCard label="Listas salvas" value={dashboardData.saved_lists_count} locale={locale} />
+        <OverviewCard label="Alertas criados" value={dashboardData.alerts_created_count} locale={locale} />
+        <OverviewCard label="Alertas ativos" value={dashboardData.active_alerts_count} locale={locale} />
         <OverviewCard label="Views (24h)" value={dashboardData.page_views.day?.total_views ?? 0} locale={locale} />
         <OverviewCard label="Únicos (24h)" value={dashboardData.page_views.day?.unique_visitors ?? 0} locale={locale} />
         <OverviewCard label="Novos usuários (7d)" value={dashboardData.signup_stats.week} locale={locale} />

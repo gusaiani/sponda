@@ -693,8 +693,23 @@ Signed-in users can save thresholds on any screened indicator per ticker. When a
 
 1. Batch-loads every active alert's latest snapshot in one query.
 2. For each alert, compares the indicator value to the threshold using the stored comparison operator (`None` values are skipped — no snapshot means no evaluation).
-3. On a **false → true** transition sets `triggered_at = now()` and sends one email per alert. Re-triggers only happen after a `true → false` reset, so users aren't spammed on consecutive runs while the condition holds.
+3. Alerts are one-shot. When the condition holds, the task records an `AlertNotification` (the in-app entry), sends one email, and deletes the `IndicatorAlert`, so the same crossing never notifies twice.
 4. Emails use Django's `send_mail` with a plain + HTML body (`_build_alert_email` in `backend/accounts/tasks.py`); the subject includes the ticker, indicator label, and threshold.
+
+### Admin counts
+
+The admin dashboard (`/admin-dashboard`) shows two alert cards:
+
+- **Alertas criados**: every alert ever created, including the ones that no longer exist.
+- **Alertas ativos**: alerts that exist now with `active = true`, the set the checker evaluates.
+
+The first number cannot be a row count. An alert is deleted when it fires and when its owner removes it, so the alerts table only holds what is still pending. `LifetimeCounter` (in `backend/accounts/models.py`) keeps a named running total instead: `IndicatorAlert.save()` increments `indicator_alerts_created` in the same transaction as the insert, and nothing ever decrements it. Updates, deletions and rejected duplicates leave it unchanged. `bulk_create` skips `save()`, so use `objects.create()` for alerts.
+
+Migration `0016_lifetime_counter` starts the counter from history. It reads the alert id sequence, which has issued one id per alert since the table was created, and falls back to pending alerts plus `AlertNotification` rows when there is no sequence to read. An id spent on an insert that failed is counted too, so the historical part is an upper bound, and exact from the migration onward.
+
+To count another short-lived record, add a name constant to `LifetimeCounter` and call `LifetimeCounter.increment(name)` where the record is created.
+
+Tests: `pytest tests/test_alert_creation_counter.py` (counter, alert tally, backfill), `pytest tests/test_accounts.py -k alert` (dashboard fields), and `npm test -- src/app/'[locale]'/admin-dashboard` for the cards.
 
 ### API
 
