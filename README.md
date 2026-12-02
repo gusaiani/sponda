@@ -707,6 +707,8 @@ The first number cannot be a row count. An alert is deleted when it fires and wh
 
 Migration `0016_lifetime_counter` starts the counter from history. It reads the alert id sequence, which has issued one id per alert since the table was created, and falls back to pending alerts plus `AlertNotification` rows when there is no sequence to read. An id spent on an insert that failed is counted too, so the historical part is an upper bound, and exact from the migration onward.
 
+Both fields are optional in the page's `DashboardData` type, and a card without a value shows `…`. The React Query cache persists to `localStorage` for 24 hours (`frontend/src/app/providers.tsx`), so the first render after a deploy can be a response cached before the fields existed; it is refetched on mount. Any field added to an API response has to be treated the same way, or `PERSISTED_QUERY_CACHE_KEY` and `QUERY_CACHE_VERSION` bumped together to drop every client's cache.
+
 To count another short-lived record, add a name constant to `LifetimeCounter` and call `LifetimeCounter.increment(name)` where the record is created.
 
 Tests: `pytest tests/test_alert_creation_counter.py` (counter, alert tally, backfill), `pytest tests/test_accounts.py -k alert` (dashboard fields), and `npm test -- src/app/'[locale]'/admin-dashboard` for the cards.

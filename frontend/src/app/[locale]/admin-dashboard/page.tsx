@@ -103,9 +103,16 @@ interface DashboardData {
   mcp?: McpStats;
   favorites_count: number;
   saved_lists_count: number;
-  alerts_created_count: number;
-  active_alerts_count: number;
+  // Absent in a response cached before the alert cards shipped. The query
+  // cache persists to localStorage for a day (see providers.tsx), so the
+  // first render after a deploy can carry the previous response shape.
+  alerts_created_count?: number;
+  active_alerts_count?: number;
 }
+
+// Shown in a card whose value the rendered response does not carry. A cached
+// response is refetched on mount, so the number replaces it within moments.
+const PENDING_VALUE_PLACEHOLDER = "…";
 
 const PERIOD_LABELS: Record<string, string> = {
   day: "24h",
@@ -472,10 +479,12 @@ function McpRankingTable({
   );
 }
 
-function OverviewCard({ label, value, locale }: { label: string; value: number; locale: string }) {
+function OverviewCard({ label, value, locale }: { label: string; value: number | undefined; locale: string }) {
   return (
     <div className="admin-overview-card">
-      <span className="admin-overview-value">{formatNumber(value, 0, locale)}</span>
+      <span className="admin-overview-value">
+        {value === undefined ? PENDING_VALUE_PLACEHOLDER : formatNumber(value, 0, locale)}
+      </span>
       <span className="admin-overview-label">{label}</span>
     </div>
   );

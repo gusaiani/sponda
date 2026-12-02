@@ -196,6 +196,23 @@ describe("AdminDashboardPage: alert overview cards", () => {
     expect(within(label.parentElement as HTMLElement).getByText("7")).toBeTruthy();
   });
 
+  it("renders a response cached before the alert counts existed", async () => {
+    // The query cache persists to localStorage for a day, so the first render
+    // after a deploy can carry the previous response shape. Formatting a
+    // missing count used to throw and take the whole page down.
+    const responseFromBeforeAlertCounts: Record<string, unknown> = makeDashboardData();
+    delete responseFromBeforeAlertCounts.alerts_created_count;
+    delete responseFromBeforeAlertCounts.active_alerts_count;
+    mockDashboardResponse(responseFromBeforeAlertCounts);
+    render(<AdminDashboardPage />);
+
+    const createdLabel = await screen.findByText("Alertas criados");
+    expect(within(createdLabel.parentElement as HTMLElement).getByText("…")).toBeTruthy();
+    const activeLabel = screen.getByText("Alertas ativos");
+    expect(within(activeLabel.parentElement as HTMLElement).getByText("…")).toBeTruthy();
+    expect(screen.getByText("Painel de Administração")).toBeTruthy();
+  });
+
   it("formats large alert counts with the locale number formatter", async () => {
     mockDashboardResponse(makeDashboardData({ alerts_created_count: 1234, active_alerts_count: 5678 }));
     render(<AdminDashboardPage />);
