@@ -583,6 +583,10 @@ class MarkVisitedView(APIView):
         next_revisit = serializer.validated_data.get("next_revisit")
         recurrence_days = serializer.validated_data.get("recurrence_days")
 
+        if recurrence_days and not next_revisit:
+            # A recurrence without a date counts from today, as day zero.
+            next_revisit = today + timedelta(days=recurrence_days)
+
         if next_revisit:
             schedule, _ = RevisitSchedule.objects.update_or_create(
                 user=request.user,

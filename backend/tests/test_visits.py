@@ -100,6 +100,50 @@ class TestMarkVisited:
         schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
         assert schedule.recurrence_days == 90
 
+    @pytest.mark.parametrize("recurrence_days", [30, 90, 182, 365])
+    def test_mark_visited_with_recurrence_only_counts_from_today(
+        self, authenticated_client, user, recurrence_days
+    ):
+        response = authenticated_client.post(
+            "/api/auth/visits/mark/",
+            {"ticker": "ITUB4", "recurrence_days": recurrence_days},
+            content_type="application/json",
+        )
+        assert response.status_code == 201
+        expected_next_revisit = date.today() + timedelta(days=recurrence_days)
+        assert response.json()["schedule"]["next_revisit"] == str(expected_next_revisit)
+        schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
+        assert schedule.next_revisit == expected_next_revisit
+        assert schedule.recurrence_days == recurrence_days
+
+    def test_mark_visited_recurrence_only_replaces_existing_schedule(self, authenticated_client, user):
+        RevisitSchedule.objects.create(
+            user=user,
+            ticker="ITUB4",
+            next_revisit=date.today() + timedelta(days=10),
+            recurrence_days=30,
+            share_token=RevisitSchedule.generate_share_token(),
+        )
+        authenticated_client.post(
+            "/api/auth/visits/mark/",
+            {"ticker": "ITUB4", "recurrence_days": 90},
+            content_type="application/json",
+        )
+        schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
+        assert schedule.recurrence_days == 90
+        assert schedule.next_revisit == date.today() + timedelta(days=90)
+
+    def test_mark_visited_explicit_date_wins_over_recurrence_default(self, authenticated_client, user):
+        explicit_date = date.today() + timedelta(days=7)
+        authenticated_client.post(
+            "/api/auth/visits/mark/",
+            {"ticker": "ITUB4", "next_revisit": str(explicit_date), "recurrence_days": 90},
+            content_type="application/json",
+        )
+        schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
+        assert schedule.next_revisit == explicit_date
+        assert schedule.recurrence_days == 90
+
     def test_mark_visited_again_bumps_recurring_schedule(self, authenticated_client, user):
         today = date.today()
         RevisitSchedule.objects.create(
