@@ -206,6 +206,81 @@ class TestWelcomeEmailLocalization:
         if lang != "pt":
             assert "Indicadores de empresas brasileiras" not in html_content
 
+    def test_english_welcome_email_quotes_the_track_record_in_english(
+        self, api_client, db,
+    ):
+        from django.core import mail
+
+        from accounts.branding import (
+            POEMA_CTA,
+            POEMA_DISCLAIMER,
+            POEMA_PERFORMANCE_LINE,
+            poema_cta,
+            poema_disclaimer,
+            poema_performance_line,
+        )
+
+        api_client.post(
+            "/api/auth/signup/",
+            {"email": "track-en@example.com", "password": "testpass123", "language": "en"},
+            content_type="application/json",
+        )
+        welcome_email = mail.outbox[0]
+        for rendering in (welcome_email.body, welcome_email.alternatives[0][0]):
+            assert poema_performance_line("en") in rendering
+            assert poema_disclaimer("en") in rendering
+            assert poema_cta("en") in rendering
+            assert POEMA_PERFORMANCE_LINE not in rendering
+            assert POEMA_DISCLAIMER not in rendering
+            assert POEMA_CTA not in rendering
+
+    @pytest.mark.parametrize("lang", ["es", "fr", "de", "it", "zh"])
+    def test_welcome_email_quotes_the_track_record_in_the_user_language(
+        self, api_client, db, lang,
+    ):
+        from django.core import mail
+
+        from accounts.branding import (
+            POEMA_DISCLAIMER,
+            poema_cta,
+            poema_disclaimer,
+            poema_performance_line,
+        )
+
+        api_client.post(
+            "/api/auth/signup/",
+            {"email": f"track-{lang}@example.com", "password": "testpass123", "language": lang},
+            content_type="application/json",
+        )
+        welcome_email = mail.outbox[0]
+        for rendering in (welcome_email.body, welcome_email.alternatives[0][0]):
+            assert poema_performance_line(lang) in rendering
+            assert poema_disclaimer(lang) in rendering
+            assert poema_cta(lang) in rendering
+            assert POEMA_DISCLAIMER not in rendering
+
+    def test_portuguese_welcome_email_quotes_the_track_record_in_portuguese(
+        self, api_client, db,
+    ):
+        from django.core import mail
+
+        from accounts.branding import (
+            POEMA_CTA,
+            POEMA_DISCLAIMER,
+            POEMA_PERFORMANCE_LINE,
+        )
+
+        api_client.post(
+            "/api/auth/signup/",
+            {"email": "track-pt@example.com", "password": "testpass123", "language": "pt"},
+            content_type="application/json",
+        )
+        welcome_email = mail.outbox[0]
+        for rendering in (welcome_email.body, welcome_email.alternatives[0][0]):
+            assert POEMA_PERFORMANCE_LINE in rendering
+            assert POEMA_DISCLAIMER in rendering
+            assert POEMA_CTA in rendering
+
     def test_welcome_email_does_not_use_legacy_tagline(self, api_client, db):
         from django.core import mail
 

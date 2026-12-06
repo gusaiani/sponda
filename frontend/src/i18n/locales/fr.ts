@@ -39,6 +39,7 @@ export const fr: TranslationDictionary = {
   "footer.past_results": "Les r\u00e9sultats pass\u00e9s ne garantissent pas les rendements futurs.",
   "footer.looking_for_partners": "Nous recherchons des partenaires avec une vision \u00e0 long terme.",
   "footer.cumulative_return": "Rendement cumul\u00e9 Poema : {poemaReturn} vs Ibovespa : {ibovespaReturn} ({period}).",
+  "footer.track_record_period": "{startMonth} {startYear} \u00e0 {endMonth} {endYear}",
 
   /* ── Auth ── */
   "auth.login": "Se connecter",

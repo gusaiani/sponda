@@ -1032,16 +1032,56 @@ The example questions in each edition are not decorative. Every one of them was 
 
 ### Branding copy in more than one language
 
-`accounts/branding.py` holds the Poema track record and the risk disclaimer. Portuguese is the original and the fallback for every locale; English exists alongside it because the marketing list is roughly half English-speaking, and a risk disclaimer nobody can read is not a disclaimer.
+`accounts/branding.py` holds the Poema track record, the risk disclaimer and the invitation to prospective partners, as quoted in the emails. The figures are written once, in Portuguese, the way Poema publishes them. Every one of the site's seven languages derives its edition from them, because a risk disclaimer nobody can read is not a disclaimer. Portuguese is the fallback for any other language.
 
 | Helper | Returns |
 |---|---|
 | `poema_performance_line(language)` | The cumulative-return line, translated |
 | `poema_disclaimer(language)` | The past-performance warning, translated |
+| `poema_cta(language)` | The invitation to prospective partners, translated |
+| `localized_return(portuguese_return, language)` | `382,73%` with the language's separators: `382.73%` in English and Chinese |
+| `localized_period(portuguese_period, language)` | `jan/2017-set/2026` with the language's month names: `Jan 2017 to Sep 2026` |
 
-Both fall back to Portuguese for any language with no translation. `tests/test_branding.py` compares the two editions digit by digit, so updating the figure in one language and forgetting the other fails the build.
+The welcome email and the MCP announcement both go through these helpers, so every account reads the track record in its own language. The wording of the disclaimer and the invitation matches the site footer's `footer.*` translations, except English, which keeps the sentence the MCP announcement has always carried. A figure the helpers cannot read is printed unchanged rather than failing the email.
 
-Note that the **welcome and verification emails still send the Portuguese footer to every locale** — `welcome_base.html` interpolates the constants directly rather than going through these helpers. That predates this change and is worth fixing, but it is a separate change with its own tests.
+#### The site footer
+
+The footer does not read `branding.py`. It keeps its own copy of the figures in `frontend/src/utils/branding.ts`, written the way Poema publishes them (`382,73%`, `jan/2017-set/2026`), and `frontend/src/utils/trackRecord.ts` rewrites them for each of the seven locales before they are printed:
+
+| Function | Does |
+|---|---|
+| `localizedReturn(portugueseReturn, locale)` | Swaps the decimal and thousands separators: `382,73%` becomes `382.73%` in English and Chinese |
+| `localizedPeriod(portuguesePeriod, t)` | Names the months with the `charts.month.*` translations and words the range with `footer.track_record_period`: `Jan 2017 to Sep 2026`, `ene 2017 a sep 2026`, `2017年1月至2026年9月` |
+| `trackRecordLine(t, locale)` | Builds the whole footer sentence from the two above |
+
+Portuguese comes out identical to the original, so the footer and the Portuguese emails quote the same string. A figure that does not parse is printed unchanged instead of crashing the page, and `trackRecord.test.ts` fails when the published figures stop parsing.
+
+#### Refreshing the figures
+
+After a quarter closes, copy the figures from [poe.ma](https://www.poe.ma) into both copies:
+
+| File | Constants | Read by |
+|---|---|---|
+| `backend/accounts/branding.py` | `POEMA_RETURN`, `IBOVESPA_RETURN`, `POEMA_PERIOD` | Emails |
+| `frontend/src/utils/branding.ts` | `POEMA_RETURN`, `IBOVESPA_RETURN`, `POEMA_PERIOD` | Site footer |
+
+Write the returns the Portuguese way: a decimal comma and, above 999, dots between groups of three digits (`382,73%`, `1.234,50%`). Write the period as `mmm/yyyy-mmm/yyyy`, with Portuguese month abbreviations and a plain hyphen (`jan/2017-set/2026`). poe.ma writes the period as `jan/2017 a set/2026`; do not paste that form, because every translation is derived from the hyphenated shape.
+
+`backend/tests/test_branding.py` guards the refresh. It fails when:
+
+- a return is not in the Portuguese shape (an English `382.73%` would otherwise be read as 38273);
+- the period is not in the `mmm/yyyy-mmm/yyyy` shape (a space, the word "a", any dash character, a five-digit year, an unknown month), or any language would print it untranslated;
+- a language's line is missing either return or the period;
+- `branding.ts` and `branding.py` quote different figures or periods.
+
+No new environment variables. To check a refresh locally:
+
+```bash
+cd backend && pytest tests/test_branding.py tests/test_accounts.py -k "branding or welcome"
+cd frontend && npm test -- src/utils/trackRecord.test.ts
+```
+
+Then open `/pt` and `/en` and read the footer in both.
 
 ## Logos
 
