@@ -25,7 +25,7 @@ from quotes.models import LookupLog
 from .branding import POEMA_CTA, POEMA_DISCLAIMER, POEMA_PERFORMANCE_LINE
 from .email_subjects import VERIFICATION_SUBJECTS, WELCOME_SUBJECTS, share_strings
 from .languages import resolve_user_language
-from datetime import date, timedelta
+from datetime import timedelta
 
 from .models import AlertNotification, CompanyVisit, EmailVerificationToken, FavoriteCompany, IndicatorAlert, LifetimeCounter, PageView, PasswordResetToken, RevisitSchedule, SavedList, SavedScreenerFilter, SUPPORTED_LANGUAGES, UserOperation
 from .serializers import (
@@ -566,7 +566,7 @@ class MarkVisitedView(APIView):
 
         ticker = serializer.validated_data["ticker"].upper()
         note = serializer.validated_data.get("note", "")
-        today = date.today()
+        today = timezone.localdate()
 
         visit, _ = CompanyVisit.objects.get_or_create(
             user=request.user,
@@ -583,11 +583,21 @@ class MarkVisitedView(APIView):
         next_revisit = serializer.validated_data.get("next_revisit")
         recurrence_days = serializer.validated_data.get("recurrence_days")
 
+        if recurrence_days and not next_revisit:
+            # A recurrence without a date counts from today, as day zero.
+            next_revisit = today + timedelta(days=recurrence_days)
+
         if next_revisit:
             schedule, _ = RevisitSchedule.objects.update_or_create(
                 user=request.user,
                 ticker=ticker,
                 defaults={
+                    "next_revisit": next_revisit,
+                    "recurrence_days": recurrence_days,
+                },
+                # Only a new schedule gets a token, so links shared before
+                # keep working when the schedule is rescheduled.
+                create_defaults={
                     "next_revisit": next_revisit,
                     "recurrence_days": recurrence_days,
                     "share_token": RevisitSchedule.generate_share_token(),
@@ -653,7 +663,7 @@ class RevisitScheduleListView(APIView):
     def get(self, request):
         schedules = RevisitSchedule.objects.filter(user=request.user)
         if request.query_params.get("status") == "due":
-            schedules = schedules.filter(next_revisit__lte=date.today())
+            schedules = schedules.filter(next_revisit__lte=timezone.localdate())
         serializer = RevisitScheduleSerializer(schedules, many=True)
         return Response(serializer.data)
 
@@ -705,7 +715,7 @@ REMINDER_PAGE_SIZE = 30
 
 def _pending_reminders_queryset(user):
     """Due revisit schedules not yet acknowledged (visited today or dismissed)."""
-    today = date.today()
+    today = timezone.localdate()
     visited_today = CompanyVisit.objects.filter(
         user=user,
         visited_at=today,
@@ -766,7 +776,7 @@ class DismissReminderView(APIView):
             schedule = RevisitSchedule.objects.get(pk=pk, user=request.user)
         except RevisitSchedule.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
-        schedule.dismissed_at = date.today()
+        schedule.dismissed_at = timezone.localdate()
         schedule.save(update_fields=["dismissed_at"])
         return Response(RevisitScheduleSerializer(schedule).data)
 
@@ -777,7 +787,7 @@ class DismissAllRemindersView(APIView):
 
     def post(self, request):
         pending_ids = list(_pending_reminders_queryset(request.user).values_list("id", flat=True))
-        RevisitSchedule.objects.filter(id__in=pending_ids).update(dismissed_at=date.today())
+        RevisitSchedule.objects.filter(id__in=pending_ids).update(dismissed_at=timezone.localdate())
         return Response({"dismissed": len(pending_ids)})
 
 

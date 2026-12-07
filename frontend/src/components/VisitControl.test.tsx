@@ -255,6 +255,17 @@ describe("VisitControl returning visit", () => {
     expect(popover()).toBeNull();
   });
 
+  it("sends a recurrence without a date so the server counts from today", () => {
+    fakeVisits = [makeVisit(3, localToday())];
+
+    renderControl();
+    fireEvent.click(capsule());
+    fireEvent.change(document.querySelector(".visit-control-recurrence")!, { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(markVisitedMutate).toHaveBeenCalledWith({ ticker: "VALE3", recurrence_days: 30 });
+  });
+
   it("closes on Escape", () => {
     fakeVisits = [makeVisit(2, "2026-11-03")];
 
