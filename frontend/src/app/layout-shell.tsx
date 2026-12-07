@@ -19,7 +19,7 @@ import { useMcpAnnouncement } from "../hooks/useMcpAnnouncement";
 import { SocialSidebar } from "../components/social/SocialSidebar";
 import { usePageTracking } from "../hooks/usePageTracking";
 import { useAuth } from "../hooks/useAuth";
-import { POEMA_RETURN, IBOVESPA_RETURN, POEMA_PERIOD } from "../utils/branding";
+import { trackRecordLine } from "../utils/trackRecord";
 import { resolveTab } from "../utils/tabs";
 import { useTranslation } from "../i18n";
 import "../styles/social-sidebar.css";
@@ -214,11 +214,7 @@ function LayoutShellInner({ children }: { children: React.ReactNode }) {
           rel="noopener noreferrer"
           className="app-footer-link app-footer-performance"
         >
-          {t("footer.cumulative_return", {
-            poemaReturn: POEMA_RETURN,
-            ibovespaReturn: IBOVESPA_RETURN,
-            period: POEMA_PERIOD,
-          })}
+          {trackRecordLine(t, locale)}
           <br />
           {t("footer.past_results")}
         </a>

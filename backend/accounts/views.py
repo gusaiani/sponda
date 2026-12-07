@@ -22,7 +22,7 @@ from quotes.screener import SCREENER_FILTERABLE_FIELDS
 from quotes.lookup_quota import lookup_quota
 from quotes.models import LookupLog
 
-from .branding import POEMA_CTA, POEMA_DISCLAIMER, POEMA_PERFORMANCE_LINE
+from .branding import poema_call_to_action, poema_disclaimer, poema_performance_line
 from .email_subjects import VERIFICATION_SUBJECTS, WELCOME_SUBJECTS, share_strings
 from .languages import resolve_user_language
 from datetime import timedelta
@@ -126,9 +126,9 @@ def _send_welcome_email(user, base_url):
     language = resolve_user_language(user)
     context = {
         "base_url": base_url,
-        "poema_performance_line": POEMA_PERFORMANCE_LINE,
-        "poema_disclaimer": POEMA_DISCLAIMER,
-        "poema_cta": POEMA_CTA,
+        "poema_performance_line": poema_performance_line(language),
+        "poema_disclaimer": poema_disclaimer(language),
+        "poema_call_to_action": poema_call_to_action(language),
         **share_strings(language),
     }
     html_message = render_to_string(f"emails/welcome_{language}.html", context)

@@ -1,13 +1,17 @@
 /**
- * Centralized branding constants. Update here to update everywhere:
- * site footer, share text, and any future templates.
+ * The Poema track record as Poema publishes it on poe.ma, in Portuguese.
+ * The site footer is the only reader: it localizes these figures through
+ * trackRecord.ts before printing them.
+ *
+ * The emails read their own copy in backend/accounts/branding.py. Nothing
+ * imports one from the other, so a refresh has to edit both files:
+ * backend/tests/test_branding.py fails when the two disagree.
+ *
+ * Write the period as mmm/yyyy-mmm/yyyy with Portuguese month abbreviations
+ * and a plain hyphen. trackRecord.ts and the English email are derived from
+ * that shape.
  */
 
-export const POEMA_RETURN = "339,17%";
-export const IBOVESPA_RETURN = "185,64%";
-export const POEMA_PERIOD = "jan/2017–jun/2026";
-
-export const POEMA_PERFORMANCE_LINE =
-  `Retorno acumulado da Poema: ${POEMA_RETURN} vs Ibovespa: ${IBOVESPA_RETURN} (${POEMA_PERIOD}).`;
-export const POEMA_DISCLAIMER = "Resultados passados não garantem resultados futuros.";
-export const POEMA_CTA = "Procuramos parceiros com visão de longo prazo.";
+export const POEMA_RETURN = "382,73%";
+export const IBOVESPA_RETURN = "209,40%";
+export const POEMA_PERIOD = "jan/2017-set/2026";

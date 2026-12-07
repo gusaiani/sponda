@@ -13,6 +13,6 @@ Share Sponda with anyone who invests with a long-term view.
 ---
 {{ poema_performance_line }}
 {{ poema_disclaimer }}
-{{ poema_cta }}
+{{ poema_call_to_action }}
 
 Sponda / Poema Parceria de Investimentos

@@ -39,6 +39,7 @@ export const zh: TranslationDictionary = {
   "footer.past_results": "过往业绩不保证未来收益。",
   "footer.looking_for_partners": "我们寻求具有长期视野的合作伙伴。",
   "footer.cumulative_return": "Poema 累计回报：{poemaReturn}，Ibovespa：{ibovespaReturn}（{period}）。",
+  "footer.track_record_period": "{startYear}年{startMonth}至{endYear}年{endMonth}",
 
   /* ── Auth ── */
   "auth.login": "登录",

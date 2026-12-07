@@ -107,10 +107,9 @@ vi.mock("../i18n", () => ({
   }),
 }));
 
-vi.mock("../utils/branding", () => ({
-  POEMA_RETURN: "10%",
-  IBOVESPA_RETURN: "8%",
-  POEMA_PERIOD: "2024",
+vi.mock("../utils/trackRecord", () => ({
+  trackRecordLine: (_translate: unknown, locale: string) =>
+    `track record written for ${locale}`,
 }));
 
 import { LayoutShell } from "./layout-shell";
@@ -160,6 +159,19 @@ describe("LayoutShell", () => {
     ).not.toBeNull();
     expect(document.querySelector('[data-testid="search-bar"]')).toBeNull();
     expect(authHeader!.textContent).not.toContain("screener.link_label");
+  });
+
+  it("prints the track record in the reader's language in the footer", () => {
+    render(
+      <LayoutShell>
+        <div>Company content</div>
+      </LayoutShell>,
+    );
+
+    const performance = document.querySelector(".app-footer-performance");
+    expect(performance).not.toBeNull();
+    expect(performance!.textContent).toContain("track record written for en");
+    expect(performance!.textContent).toContain("footer.past_results");
   });
 
   it("keeps the full header on non-auth pages", () => {

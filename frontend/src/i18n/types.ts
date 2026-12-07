@@ -39,6 +39,7 @@ export interface TranslationDictionary {
   "footer.past_results": string;
   "footer.looking_for_partners": string;
   "footer.cumulative_return": string;
+  "footer.track_record_period": string;
 
   /* ── Auth ── */
   "auth.login": string;
