@@ -43,15 +43,28 @@ const MONTH_KEY_BY_PORTUGUESE_ABBREVIATION: Record<string, TranslationKey> = {
   dez: "charts.month.dec",
 };
 
-/** Rewrite "382,73%" with the locale's decimal and thousands separators. */
+/** The three figures of a track-record line, written the Portuguese way. */
+export interface PortugueseTrackRecordFigures {
+  poemaReturn: string;
+  ibovespaReturn: string;
+  period: string;
+}
+
+/**
+ * Rewrite "382,73%" with the locale's decimal and thousands separators.
+ *
+ * The sign stays the plain hyphen Poema writes, so the footer prints a
+ * negative return exactly as the emails do. Only the magnitude goes through
+ * formatNumber, which would otherwise turn the hyphen into a dash.
+ */
 export function localizedReturn(portugueseReturn: string, locale: Locale): string {
   const shape = PORTUGUESE_RETURN_SHAPE.exec(portugueseReturn);
   if (!shape) return portugueseReturn;
 
   const [, sign, integerDigits, decimalDigits = ""] = shape;
   const wholePart = integerDigits.replace(PORTUGUESE_THOUSANDS_SEPARATOR, "");
-  const magnitude = decimalDigits ? `${wholePart}.${decimalDigits}` : wholePart;
-  return `${formatNumber(Number(`${sign}${magnitude}`), decimalDigits.length, locale)}%`;
+  const magnitude = Number(decimalDigits ? `${wholePart}.${decimalDigits}` : wholePart);
+  return `${sign}${formatNumber(magnitude, decimalDigits.length, locale)}%`;
 }
 
 /** Rewrite "jan/2017-set/2026" with the translator's month names and wording. */
@@ -72,11 +85,28 @@ export function localizedPeriod(portuguesePeriod: string, translate: Translator)
   });
 }
 
-/** The footer sentence: Poema's cumulative return against the Ibovespa. */
-export function trackRecordLine(translate: Translator, locale: Locale): string {
+/**
+ * Poema's cumulative return against the Ibovespa, for any figures.
+ * trackRecord.fixture.json holds what each locale must print; the backend
+ * checks its emails against the same file.
+ */
+export function composeTrackRecordLine(
+  figures: PortugueseTrackRecordFigures,
+  translate: Translator,
+  locale: Locale,
+): string {
   return translate("footer.cumulative_return", {
-    poemaReturn: localizedReturn(POEMA_RETURN, locale),
-    ibovespaReturn: localizedReturn(IBOVESPA_RETURN, locale),
-    period: localizedPeriod(POEMA_PERIOD, translate),
+    poemaReturn: localizedReturn(figures.poemaReturn, locale),
+    ibovespaReturn: localizedReturn(figures.ibovespaReturn, locale),
+    period: localizedPeriod(figures.period, translate),
   });
+}
+
+/** The footer sentence, with the figures Poema currently publishes. */
+export function trackRecordLine(translate: Translator, locale: Locale): string {
+  return composeTrackRecordLine(
+    { poemaReturn: POEMA_RETURN, ibovespaReturn: IBOVESPA_RETURN, period: POEMA_PERIOD },
+    translate,
+    locale,
+  );
 }

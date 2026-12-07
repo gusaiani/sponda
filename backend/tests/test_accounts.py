@@ -212,10 +212,10 @@ class TestWelcomeEmailLocalization:
         from django.core import mail
 
         from accounts.branding import (
-            POEMA_CTA,
+            POEMA_CALL_TO_ACTION,
             POEMA_DISCLAIMER,
             POEMA_PERFORMANCE_LINE,
-            poema_cta,
+            poema_call_to_action,
             poema_disclaimer,
             poema_performance_line,
         )
@@ -229,10 +229,10 @@ class TestWelcomeEmailLocalization:
         for rendering in (welcome_email.body, welcome_email.alternatives[0][0]):
             assert poema_performance_line("en") in rendering
             assert poema_disclaimer("en") in rendering
-            assert poema_cta("en") in rendering
+            assert poema_call_to_action("en") in rendering
             assert POEMA_PERFORMANCE_LINE not in rendering
             assert POEMA_DISCLAIMER not in rendering
-            assert POEMA_CTA not in rendering
+            assert POEMA_CALL_TO_ACTION not in rendering
 
     @pytest.mark.parametrize("lang", ["es", "fr", "de", "it", "zh"])
     def test_welcome_email_quotes_the_track_record_in_the_user_language(
@@ -242,7 +242,7 @@ class TestWelcomeEmailLocalization:
 
         from accounts.branding import (
             POEMA_DISCLAIMER,
-            poema_cta,
+            poema_call_to_action,
             poema_disclaimer,
             poema_performance_line,
         )
@@ -256,7 +256,7 @@ class TestWelcomeEmailLocalization:
         for rendering in (welcome_email.body, welcome_email.alternatives[0][0]):
             assert poema_performance_line(lang) in rendering
             assert poema_disclaimer(lang) in rendering
-            assert poema_cta(lang) in rendering
+            assert poema_call_to_action(lang) in rendering
             assert POEMA_DISCLAIMER not in rendering
 
     def test_portuguese_welcome_email_quotes_the_track_record_in_portuguese(
@@ -265,7 +265,7 @@ class TestWelcomeEmailLocalization:
         from django.core import mail
 
         from accounts.branding import (
-            POEMA_CTA,
+            POEMA_CALL_TO_ACTION,
             POEMA_DISCLAIMER,
             POEMA_PERFORMANCE_LINE,
         )
@@ -279,7 +279,7 @@ class TestWelcomeEmailLocalization:
         for rendering in (welcome_email.body, welcome_email.alternatives[0][0]):
             assert POEMA_PERFORMANCE_LINE in rendering
             assert POEMA_DISCLAIMER in rendering
-            assert POEMA_CTA in rendering
+            assert POEMA_CALL_TO_ACTION in rendering
 
     def test_welcome_email_does_not_use_legacy_tagline(self, api_client, db):
         from django.core import mail

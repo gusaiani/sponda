@@ -1038,9 +1038,10 @@ The example questions in each edition are not decorative. Every one of them was 
 |---|---|
 | `poema_performance_line(language)` | The cumulative-return line, translated |
 | `poema_disclaimer(language)` | The past-performance warning, translated |
-| `poema_cta(language)` | The invitation to prospective partners, translated |
+| `poema_call_to_action(language)` | The invitation to prospective partners, translated |
 | `localized_return(portuguese_return, language)` | `382,73%` with the language's separators: `382.73%` in English and Chinese |
 | `localized_period(portuguese_period, language)` | `jan/2017-set/2026` with the language's month names: `Jan 2017 to Sep 2026` |
+| `performance_line_for(language, poema_return=, ibovespa_return=, period=)` | The whole line for any figures; `poema_performance_line` calls it with the published ones |
 
 The welcome email and the MCP announcement both go through these helpers, so every account reads the track record in its own language. The wording of the disclaimer and the invitation matches the site footer's `footer.*` translations, except English, which keeps the sentence the MCP announcement has always carried. A figure the helpers cannot read is printed unchanged rather than failing the email.
 
@@ -1052,9 +1053,12 @@ The footer does not read `branding.py`. It keeps its own copy of the figures in 
 |---|---|
 | `localizedReturn(portugueseReturn, locale)` | Swaps the decimal and thousands separators: `382,73%` becomes `382.73%` in English and Chinese |
 | `localizedPeriod(portuguesePeriod, t)` | Names the months with the `charts.month.*` translations and words the range with `footer.track_record_period`: `Jan 2017 to Sep 2026`, `ene 2017 a sep 2026`, `2017年1月至2026年9月` |
-| `trackRecordLine(t, locale)` | Builds the whole footer sentence from the two above |
+| `composeTrackRecordLine(figures, translate, locale)` | Builds the whole footer sentence for any figures |
+| `trackRecordLine(translate, locale)` | The same, with the figures Poema currently publishes |
 
-Portuguese comes out identical to the original, so the footer and the Portuguese emails quote the same string. A figure that does not parse is printed unchanged instead of crashing the page, and `trackRecord.test.ts` fails when the published figures stop parsing.
+Portuguese comes out identical to the original, so the footer and the Portuguese emails quote the same string. A negative return keeps the plain hyphen Poema writes. A figure that does not parse is printed unchanged instead of crashing the page, and `trackRecord.test.ts` fails when the published figures stop parsing.
+
+The footer localizes in TypeScript and the emails in Python, so the month names, the wording and the separators exist twice. `frontend/src/utils/trackRecord.fixture.json` holds the line every language must print for three sets of figures (today's, a four-digit return beside a negative one, and a five-digit return). `trackRecord.test.ts` checks the footer against it and `tests/test_branding.py` checks the emails, so a change on one side alone fails the build. Separators follow `Intl.NumberFormat`: French groups thousands with a narrow no-break space, and Spanish and Italian leave four-digit numbers ungrouped (`1234,50%`).
 
 #### Refreshing the figures
 
@@ -1072,6 +1076,8 @@ Write the returns the Portuguese way: a decimal comma and, above 999, dots betwe
 - a return is not in the Portuguese shape (an English `382.73%` would otherwise be read as 38273);
 - the period is not in the `mmm/yyyy-mmm/yyyy` shape (a space, the word "a", any dash character, a five-digit year, an unknown month), or any language would print it untranslated;
 - a language's line is missing either return or the period;
+- the emails would print a different line from the footer for the same figures (the shared fixture);
+- a language in `accounts.models.SUPPORTED_LANGUAGES` has no edition;
 - `branding.ts` and `branding.py` quote different figures or periods.
 
 No new environment variables. To check a refresh locally:

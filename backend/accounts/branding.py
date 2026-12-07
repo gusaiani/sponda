@@ -42,6 +42,8 @@ PORTUGUESE_MONTHS = (
 )
 
 # Thousands separator, then decimal separator, as each language writes them.
+# They follow Intl.NumberFormat, which the site footer uses, so the footer and
+# the emails print the same figure. French groups with a narrow no-break space.
 NUMBER_SEPARATORS_BY_LANGUAGE = {
     "pt": (".", ","),
     "en": (",", "."),
@@ -51,6 +53,12 @@ NUMBER_SEPARATORS_BY_LANGUAGE = {
     "it": (".", ","),
     "zh": (",", "."),
 }
+
+DIGITS_PER_GROUP = 3
+DEFAULT_MINIMUM_GROUPING_DIGITS = 1
+# Spanish and Italian leave a four-digit number ungrouped ("1234,50") and
+# group from five digits on ("12.345,50"), as Intl.NumberFormat does.
+MINIMUM_GROUPING_DIGITS_BY_LANGUAGE = {"es": 2, "it": 2}
 
 # The same abbreviations the site uses on its charts (charts.month.*).
 MONTHS_BY_LANGUAGE = {
@@ -98,7 +106,7 @@ DISCLAIMER_BY_LANGUAGE = {
     "zh": "过往业绩不保证未来收益。",
 }
 
-CTA_BY_LANGUAGE = {
+CALL_TO_ACTION_BY_LANGUAGE = {
     "pt": "Procuramos parceiros com visão de longo prazo.",
     "en": "We seek partners with a long-term vision.",
     "es": "Buscamos socios con visión de largo plazo.",
@@ -129,10 +137,20 @@ def localized_return(portuguese_return, language):
         return portuguese_return
 
     sign, integer_digits, decimal_digits = shape.groups()
-    thousands_separator, decimal_separator = NUMBER_SEPARATORS_BY_LANGUAGE[_supported(language)]
-    whole_part = f"{int(integer_digits.replace('.', '')):,}".replace(",", thousands_separator)
+    language = _supported(language)
+    thousands_separator, decimal_separator = NUMBER_SEPARATORS_BY_LANGUAGE[language]
+    whole_part = _grouped(integer_digits.replace(".", ""), thousands_separator, language)
     fraction = f"{decimal_separator}{decimal_digits}" if decimal_digits else ""
     return f"{sign}{whole_part}{fraction}%"
+
+
+def _grouped(digits, thousands_separator, language):
+    minimum_grouping_digits = MINIMUM_GROUPING_DIGITS_BY_LANGUAGE.get(
+        language, DEFAULT_MINIMUM_GROUPING_DIGITS,
+    )
+    if len(digits) < DIGITS_PER_GROUP + minimum_grouping_digits:
+        return digits
+    return f"{int(digits):,}".replace(",", thousands_separator)
 
 
 def localized_period(portuguese_period, language):
@@ -155,13 +173,27 @@ def localized_period(portuguese_period, language):
     )
 
 
-def poema_performance_line(language):
-    """Return the track-record line, falling back to Portuguese."""
+def performance_line_for(language, *, poema_return, ibovespa_return, period):
+    """Write the track-record line for any figures, falling back to Portuguese.
+
+    frontend/src/utils/trackRecord.fixture.json holds what each language must
+    print; the site footer is checked against the same file.
+    """
     language = _supported(language)
     return PERFORMANCE_LINE_WORDING_BY_LANGUAGE[language].format(
-        poema_return=localized_return(POEMA_RETURN, language),
-        ibovespa_return=localized_return(IBOVESPA_RETURN, language),
-        period=localized_period(POEMA_PERIOD, language),
+        poema_return=localized_return(poema_return, language),
+        ibovespa_return=localized_return(ibovespa_return, language),
+        period=localized_period(period, language),
+    )
+
+
+def poema_performance_line(language):
+    """Return the track-record line with the figures Poema currently publishes."""
+    return performance_line_for(
+        language,
+        poema_return=POEMA_RETURN,
+        ibovespa_return=IBOVESPA_RETURN,
+        period=POEMA_PERIOD,
     )
 
 
@@ -170,11 +202,11 @@ def poema_disclaimer(language):
     return DISCLAIMER_BY_LANGUAGE[_supported(language)]
 
 
-def poema_cta(language):
+def poema_call_to_action(language):
     """Return the invitation to prospective partners, falling back to Portuguese."""
-    return CTA_BY_LANGUAGE[_supported(language)]
+    return CALL_TO_ACTION_BY_LANGUAGE[_supported(language)]
 
 
 POEMA_PERFORMANCE_LINE = poema_performance_line(DEFAULT_BRANDING_LANGUAGE)
 POEMA_DISCLAIMER = poema_disclaimer(DEFAULT_BRANDING_LANGUAGE)
-POEMA_CTA = poema_cta(DEFAULT_BRANDING_LANGUAGE)
+POEMA_CALL_TO_ACTION = poema_call_to_action(DEFAULT_BRANDING_LANGUAGE)

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { translatorFor } from "../i18n/dictionaries";
 import type { Locale } from "../i18n/types";
 import { IBOVESPA_RETURN, POEMA_PERIOD, POEMA_RETURN } from "./branding";
+import trackRecordFixture from "./trackRecord.fixture.json";
 import {
   PORTUGUESE_PERIOD_SHAPE,
   PORTUGUESE_RETURN_SHAPE,
+  composeTrackRecordLine,
   localizedPeriod,
   localizedReturn,
   trackRecordLine,
@@ -49,10 +51,9 @@ describe("localizedReturn", () => {
     },
   );
 
-  it("keeps the sign of a negative return", () => {
-    const typographicMinus = "\u2013";
-    expect(localizedReturn("-12,30%", "en")).toBe(`${typographicMinus}12.30%`);
-    expect(localizedReturn("-12,30%", "pt")).toBe(`${typographicMinus}12,30%`);
+  it("keeps the sign of a negative return as the hyphen Poema writes", () => {
+    expect(localizedReturn("-12,30%", "en")).toBe("-12.30%");
+    expect(localizedReturn("-12,30%", "pt")).toBe("-12,30%");
   });
 });
 
@@ -104,4 +105,22 @@ describe("the published track record", () => {
     expect(englishLine).toContain(IBOVESPA_RETURN.replace(",", "."));
     expect(englishLine).not.toContain(POEMA_RETURN);
   });
+});
+
+describe("the footer and the emails print the same line", () => {
+  const locales: Locale[] = ["pt", "en", "es", "fr", "de", "it", "zh"];
+
+  it("covers every locale in every sample", () => {
+    for (const sample of trackRecordFixture.samples) {
+      expect(Object.keys(sample.lines).sort()).toEqual([...locales].sort());
+    }
+  });
+
+  for (const sample of trackRecordFixture.samples) {
+    it.each(locales)(`writes ${sample.figures.poemaReturn} as the shared fixture says in %s`, (locale) => {
+      expect(composeTrackRecordLine(sample.figures, translatorFor(locale), locale)).toBe(
+        sample.lines[locale],
+      );
+    });
+  }
 });

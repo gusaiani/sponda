@@ -8,6 +8,7 @@ guards is the derivation itself: a figure written in a shape it cannot read,
 a separator that multiplies the number by a hundred, and a footer on the site
 that quotes different figures from the emails.
 """
+import json
 import re
 from pathlib import Path
 
@@ -15,7 +16,7 @@ import pytest
 
 from accounts.branding import (
     IBOVESPA_RETURN,
-    POEMA_CTA,
+    POEMA_CALL_TO_ACTION,
     POEMA_DISCLAIMER,
     POEMA_PERFORMANCE_LINE,
     POEMA_PERIOD,
@@ -25,15 +26,18 @@ from accounts.branding import (
     SUPPORTED_BRANDING_LANGUAGES,
     localized_period,
     localized_return,
-    poema_cta,
+    performance_line_for,
+    poema_call_to_action,
     poema_disclaimer,
     poema_performance_line,
 )
+from accounts.models import SUPPORTED_LANGUAGES
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_BRANDING = REPO_ROOT / "frontend" / "src" / "utils" / "branding.ts"
+TRACK_RECORD_FIXTURE = REPO_ROOT / "frontend" / "src" / "utils" / "trackRecord.fixture.json"
 
-SITE_LANGUAGES = ["pt", "en", "es", "fr", "de", "it", "zh"]
+SITE_LANGUAGES = list(SUPPORTED_LANGUAGES)
 PERIOD_SHAPE_ADVICE = (
     "Write it as mmm/yyyy-mmm/yyyy with Portuguese month abbreviations and a "
     'plain hyphen, for example "jan/2017-set/2026".'
@@ -149,7 +153,9 @@ class TestLocalizedReturn:
             ("pt", "1.234,50%"),
             ("en", "1,234.50%"),
             ("de", "1.234,50%"),
-            ("fr", "1 234,50%"),
+            ("fr", "1\u202f234,50%"),
+            ("es", "1234,50%"),
+            ("it", "1234,50%"),
         ],
     )
     def test_regroups_the_thousands(self, language, expected):
@@ -205,6 +211,44 @@ class TestEveryLanguageQuotesTheSameFigures:
         assert POEMA_RETURN not in line
 
 
+def _track_record_samples():
+    assert TRACK_RECORD_FIXTURE.is_file(), (
+        f"{TRACK_RECORD_FIXTURE} is missing. It holds the line every language "
+        "must print, shared with the frontend's trackRecord.test.ts."
+    )
+    fixture = json.loads(TRACK_RECORD_FIXTURE.read_text(encoding="utf-8"))
+    return [
+        pytest.param(
+            sample["figures"], language, line,
+            id=f"{sample['figures']['poemaReturn']}-{language}",
+        )
+        for sample in fixture["samples"]
+        for language, line in sample["lines"].items()
+    ]
+
+
+class TestEmailsPrintWhatTheFooterPrints:
+    """The footer localizes in TypeScript, the emails in Python.
+
+    Both are checked against one fixture, so a month name, a separator or a
+    sign that changes on one side and not the other fails the build.
+    """
+
+    @pytest.mark.parametrize(("figures", "language", "expected_line"), _track_record_samples())
+    def test_the_email_line_matches_the_shared_fixture(self, figures, language, expected_line):
+        assert performance_line_for(
+            language,
+            poema_return=figures["poemaReturn"],
+            ibovespa_return=figures["ibovespaReturn"],
+            period=figures["period"],
+        ) == expected_line
+
+    def test_the_fixture_covers_every_site_language(self):
+        fixture = json.loads(TRACK_RECORD_FIXTURE.read_text(encoding="utf-8"))
+        for sample in fixture["samples"]:
+            assert set(sample["lines"]) == set(SUPPORTED_LANGUAGES)
+
+
 class TestFrontendQuotesTheSameTrackRecord:
     """The site footer keeps its own copy of the figures in branding.ts.
 
@@ -248,7 +292,7 @@ class TestLanguageSelection:
 
     def test_portuguese_is_unchanged(self):
         assert poema_disclaimer("pt") == POEMA_DISCLAIMER
-        assert poema_cta("pt") == POEMA_CTA
+        assert poema_call_to_action("pt") == POEMA_CALL_TO_ACTION
 
     @pytest.mark.parametrize(
         ("language", "disclaimer", "call_to_action"),
@@ -269,10 +313,10 @@ class TestLanguageSelection:
     )
     def test_each_language_reads_its_own_disclaimer(self, language, disclaimer, call_to_action):
         assert poema_disclaimer(language) == disclaimer
-        assert poema_cta(language) == call_to_action
+        assert poema_call_to_action(language) == call_to_action
 
     @pytest.mark.parametrize("language", ["ja", "", None])
     def test_an_unknown_language_falls_back_to_portuguese(self, language):
         assert poema_performance_line(language) == POEMA_PERFORMANCE_LINE
         assert poema_disclaimer(language) == POEMA_DISCLAIMER
-        assert poema_cta(language) == POEMA_CTA
+        assert poema_call_to_action(language) == POEMA_CALL_TO_ACTION
