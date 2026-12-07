@@ -1,5 +1,6 @@
 """Tests for company visits: mark visited, visit history, revisit scheduling, sharing, reminders."""
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
+from datetime import UTC
 from unittest.mock import patch
 
 import pytest
@@ -132,6 +133,57 @@ class TestMarkVisited:
         schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
         assert schedule.recurrence_days == 90
         assert schedule.next_revisit == date.today() + timedelta(days=90)
+
+    def test_mark_visited_recurrence_only_keeps_the_share_link(self, authenticated_client, user):
+        # The revisit banner's "Mark visited" resends the schedule's recurrence
+        # without a date. A link shared earlier must keep working.
+        existing = RevisitSchedule.objects.create(
+            user=user,
+            ticker="ITUB4",
+            next_revisit=date.today(),
+            recurrence_days=90,
+            share_token=RevisitSchedule.generate_share_token(),
+        )
+        authenticated_client.post(
+            "/api/auth/visits/mark/",
+            {"ticker": "ITUB4", "recurrence_days": 90},
+            content_type="application/json",
+        )
+        schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
+        assert schedule.share_token == existing.share_token
+
+    def test_mark_visited_with_a_new_date_keeps_the_share_link(self, authenticated_client, user):
+        existing = RevisitSchedule.objects.create(
+            user=user,
+            ticker="ITUB4",
+            next_revisit=date.today(),
+            recurrence_days=None,
+            share_token=RevisitSchedule.generate_share_token(),
+        )
+        authenticated_client.post(
+            "/api/auth/visits/mark/",
+            {"ticker": "ITUB4", "next_revisit": str(date.today() + timedelta(days=5))},
+            content_type="application/json",
+        )
+        schedule = RevisitSchedule.objects.get(user=user, ticker="ITUB4")
+        assert schedule.share_token == existing.share_token
+
+    def test_mark_visited_recurrence_only_counts_from_the_site_date(self, authenticated_client, user):
+        # 01:00 UTC is still the evening before in Sao Paulo, the site's
+        # TIME_ZONE. The instant sits two days ahead so the session stays
+        # valid and the site date never equals the machine's real date.
+        utc_day_after_tomorrow = datetime.now(UTC).date() + timedelta(days=2)
+        one_in_the_morning_utc = datetime.combine(utc_day_after_tomorrow, time(1, 0), tzinfo=UTC)
+        site_date = utc_day_after_tomorrow - timedelta(days=1)
+        with patch("django.utils.timezone.now", return_value=one_in_the_morning_utc):
+            response = authenticated_client.post(
+                "/api/auth/visits/mark/",
+                {"ticker": "ITUB4", "recurrence_days": 30},
+                content_type="application/json",
+            )
+        body = response.json()
+        assert body["visit"]["visited_at"] == str(site_date)
+        assert body["schedule"]["next_revisit"] == str(site_date + timedelta(days=30))
 
     def test_mark_visited_explicit_date_wins_over_recurrence_default(self, authenticated_client, user):
         explicit_date = date.today() + timedelta(days=7)
