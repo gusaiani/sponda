@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from celery import shared_task
 from django.conf import settings
@@ -95,22 +96,64 @@ def send_revisit_reminders():
     return sent_count
 
 
-def _format_threshold(value):
-    """Render a Decimal threshold without trailing zeros for email display."""
-    normalized = value.normalize() if hasattr(value, "normalize") else value
-    text = f"{normalized:f}" if hasattr(normalized, "__format__") else str(normalized)
-    # Strip trailing zeros after a decimal point, but keep integers as-is.
-    if "." in text:
+# Indicators denominated in the listing currency. Market caps read in
+# millions ("R$ 3,000M"), as the alert popover lets users type them.
+CURRENCY_INDICATORS = {"current_price", "market_cap"}
+MILLIONS_INDICATORS = {"market_cap"}
+MILLION = Decimal(1_000_000)
+PRICE_DECIMALS = 2
+# Below one unit of currency, two decimals would turn a sub-cent price into
+# "0.00", so show as many decimals as the threshold field stores.
+SMALL_PRICE_CEILING = Decimal(1)
+SMALL_PRICE_MAX_DECIMALS = 6
+RATIO_MAX_DECIMALS = 2
+MILLIONS_MAX_DECIMALS = 2
+
+
+def _format_number(value, decimals, keep_trailing_zeros=False):
+    """Round to ``decimals`` places with thousands separators; trim trailing
+    zeros unless ``keep_trailing_zeros``."""
+    number = value if isinstance(value, Decimal) else Decimal(str(value))
+    rounded = number.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+    text = f"{rounded:,.{decimals}f}"
+    if not keep_trailing_zeros and "." in text:
         text = text.rstrip("0").rstrip(".")
     return text
+
+
+def _format_price(value):
+    """Prices show cents; below one they keep any further stored decimals."""
+    price = Decimal(str(value))
+    if abs(price) >= SMALL_PRICE_CEILING:
+        return _format_number(price, PRICE_DECIMALS, keep_trailing_zeros=True)
+    whole, _, decimals = _format_number(price, SMALL_PRICE_MAX_DECIMALS).partition(".")
+    return f"{whole}.{decimals.ljust(PRICE_DECIMALS, '0')}"
+
+
+def _listing_currency_symbol(ticker):
+    from quotes.providers import is_brazilian_ticker
+
+    return "R$" if is_brazilian_ticker(ticker) else "$"
+
+
+def _format_indicator_value(indicator, ticker, value):
+    """Render an alert threshold or indicator value the way the app shows it."""
+    if indicator in MILLIONS_INDICATORS:
+        millions = Decimal(str(value)) / MILLION
+        amount = f"{_format_number(millions, MILLIONS_MAX_DECIMALS)}M"
+    elif indicator in CURRENCY_INDICATORS:
+        amount = _format_price(value)
+    else:
+        return _format_number(value, RATIO_MAX_DECIMALS)
+    return f"{_listing_currency_symbol(ticker)} {amount}"
 
 
 def _build_alert_email(alert, indicator_value):
     """Return (subject, plain_body, html_body) for a triggered alert."""
     label = INDICATOR_LABELS.get(alert.indicator, alert.indicator)
     operator = "≤" if alert.comparison == "lte" else "≥"
-    threshold_text = _format_threshold(alert.threshold)
-    value_text = _format_threshold(indicator_value)
+    threshold_text = _format_indicator_value(alert.indicator, alert.ticker, alert.threshold)
+    value_text = _format_indicator_value(alert.indicator, alert.ticker, indicator_value)
     ticker_url = f"https://sponda.capital/en/{alert.ticker}"
 
     subject = f"Sponda · {alert.ticker} · {label} {operator} {threshold_text}"

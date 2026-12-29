@@ -156,3 +156,62 @@ class TestCheckIndicatorAlerts:
         call_command("check_indicator_alerts", stdout=output)
         text = output.getvalue()
         assert "1" in text
+
+
+class TestAlertEmailFormatting:
+    """The alert email shows values the way the app does: currency
+    indicators carry the listing currency, market caps read in millions."""
+
+    @staticmethod
+    def build(ticker, indicator, threshold, value, comparison="lte"):
+        from accounts.tasks import _build_alert_email
+
+        alert = IndicatorAlert(
+            ticker=ticker, indicator=indicator,
+            comparison=comparison, threshold=Decimal(threshold),
+        )
+        return _build_alert_email(alert, value)
+
+    def test_brazilian_market_cap_in_millions_of_reais(self):
+        subject, plain_body, html_body = self.build(
+            "VULC3", "market_cap", "3000000000.000000", 2_896_121_723,
+        )
+        assert subject == "Sponda · VULC3 · Market Cap ≤ R$ 3,000M"
+        assert "Market Cap is R$ 2,896.12M (≤ R$ 3,000M)." in plain_body
+        assert "<strong>R$ 2,896.12M</strong> (≤ R$ 3,000M)" in html_body
+        assert "3000000000" not in subject + plain_body + html_body
+
+    def test_us_market_cap_in_millions_of_dollars(self):
+        subject, plain_body, _ = self.build(
+            "AAPL", "market_cap", "3500000000000", 3_412_500_000_000, comparison="gte",
+        )
+        assert subject == "Sponda · AAPL · Market Cap ≥ $ 3,500,000M"
+        assert "Market Cap is $ 3,412,500M" in plain_body
+
+    def test_price_with_two_decimals_and_currency(self):
+        subject, plain_body, _ = self.build(
+            "PETR4", "current_price", "30", Decimal("28.5"),
+        )
+        assert subject == "Sponda · PETR4 · Current Price ≤ R$ 30.00"
+        assert "Current Price is R$ 28.50 (≤ R$ 30.00)." in plain_body
+
+    def test_ratio_rounded_to_two_decimals_without_currency(self):
+        subject, plain_body, _ = self.build(
+            "PETR4", "pe10", "10.000000", Decimal("6.123456"),
+        )
+        assert subject == "Sponda · PETR4 · PE10 ≤ 10"
+        assert "PE10 is 6.12 (≤ 10)." in plain_body
+
+    def test_price_below_one_keeps_stored_decimals(self):
+        subject, plain_body, _ = self.build(
+            "AAPL", "current_price", "0.004500", Decimal("0.0040"),
+        )
+        assert subject == "Sponda · AAPL · Current Price ≤ $ 0.0045"
+        assert "Current Price is $ 0.004 (≤ $ 0.0045)." in plain_body
+
+    def test_price_below_one_shows_at_least_cents(self):
+        subject, plain_body, _ = self.build(
+            "AAPL", "current_price", "0.500000", Decimal("0"),
+        )
+        assert subject == "Sponda · AAPL · Current Price ≤ $ 0.50"
+        assert "Current Price is $ 0.00 (≤ $ 0.50)." in plain_body

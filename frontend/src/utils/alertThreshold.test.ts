@@ -6,6 +6,7 @@ import {
   fromStoredThreshold,
   formatAlertThreshold,
   isThresholdInMillions,
+  formatAlertNotificationValue,
 } from "./alertThreshold";
 
 describe("thresholdUnit", () => {
@@ -71,5 +72,43 @@ describe("formatAlertThreshold", () => {
 
   it("returns the raw text when it is not a number", () => {
     expect(formatAlertThreshold("pe10", "abc", "PETR4", "pt")).toBe("abc");
+  });
+});
+
+describe("formatAlertThreshold for prices below one", () => {
+  it("keeps up to the stored precision so sub-cent prices do not read as zero", () => {
+    expect(formatAlertThreshold("current_price", "0.004500", "AAPL", "en")).toBe("$ 0.0045");
+    expect(formatAlertThreshold("current_price", "0.000001", "PETR4", "pt")).toBe("R$ 0,000001");
+  });
+
+  it("shows at least cents", () => {
+    expect(formatAlertThreshold("current_price", "0.500000", "AAPL", "en")).toBe("$ 0.50");
+    expect(formatAlertThreshold("current_price", "0.000000", "AAPL", "en")).toBe("$ 0.00");
+  });
+
+  it("keeps two decimals from one upwards", () => {
+    expect(formatAlertThreshold("current_price", "1.234500", "AAPL", "en")).toBe("$ 1.23");
+  });
+});
+
+describe("formatAlertNotificationValue", () => {
+  it("adds a multiplier sign to ratios", () => {
+    expect(formatAlertNotificationValue("pe10", "10.000000", "PETR4", "en")).toBe("10.00×");
+  });
+
+  it("shows market cap in millions of the ticker's currency", () => {
+    expect(
+      formatAlertNotificationValue("market_cap", "3000000000.000000", "VULC3", "pt"),
+    ).toBe("R$ 3.000M");
+  });
+
+  it("keeps the stored decimals of a price below one", () => {
+    expect(
+      formatAlertNotificationValue("current_price", "0.004500", "AAPL", "en"),
+    ).toBe("$ 0.0045");
+  });
+
+  it("returns the raw text of a ratio that is not a number", () => {
+    expect(formatAlertNotificationValue("pe10", "abc", "PETR4", "en")).toBe("abc");
   });
 });
