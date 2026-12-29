@@ -1,4 +1,4 @@
-import { currencySymbol, formatNumber, formatNumberUpTo } from "./format";
+import { currencySymbol, formatNumberBetween, formatNumberUpTo } from "./format";
 
 /**
  * Indicator alert thresholds are stored in the indicator's raw unit (a market
@@ -19,6 +19,9 @@ const THRESHOLD_UNIT_BY_INDICATOR: Record<string, number> = {
 const CURRENCY_INDICATORS = new Set(["current_price", "market_cap"]);
 
 const PRICE_DECIMALS = 2;
+/** Below one unit of currency, two decimals would turn a sub-cent price into
+ * "0.00", so show as many decimals as the backend stores. */
+const SMALL_PRICE_CEILING = 1;
 const RATIO_MAX_DECIMALS = 2;
 const MILLIONS_MAX_DECIMALS = 2;
 
@@ -49,10 +52,16 @@ export function fromStoredThreshold(indicator: string, storedThreshold: string):
   return Number(storedThreshold) / thresholdUnit(indicator);
 }
 
+/** Prices show cents; below one they keep any further stored decimals. */
+function formatPrice(price: number, locale: string): string {
+  const maxDecimals = Math.abs(price) < SMALL_PRICE_CEILING ? STORED_DECIMAL_PLACES : PRICE_DECIMALS;
+  return formatNumberBetween(price, PRICE_DECIMALS, maxDecimals, locale);
+}
+
 /**
  * Human-readable threshold for lists and notifications: market caps in
- * millions with an "M" suffix, prices with two decimals, ratios trimmed of
- * trailing zeros. Non-numeric input is returned untouched.
+ * millions with an "M" suffix, prices with two decimals (more below one),
+ * ratios trimmed of trailing zeros. Non-numeric input is returned untouched.
  */
 export function formatAlertThreshold(
   indicator: string,
@@ -68,7 +77,32 @@ export function formatAlertThreshold(
     return `${currencySymbol(ticker)} ${formatNumberUpTo(millions, MILLIONS_MAX_DECIMALS, locale)}M`;
   }
   if (CURRENCY_INDICATORS.has(indicator)) {
-    return `${currencySymbol(ticker)} ${formatNumber(value, PRICE_DECIMALS, locale)}`;
+    return `${currencySymbol(ticker)} ${formatPrice(value, locale)}`;
   }
   return formatNumberUpTo(value, RATIO_MAX_DECIMALS, locale);
+}
+
+const RATIO_INDICATORS = new Set([
+  "pe10", "pfcf10", "peg", "pfcf_peg",
+  "debt_to_equity", "debt_ex_lease_to_equity", "liabilities_to_equity",
+  "current_ratio", "debt_to_avg_earnings", "debt_to_avg_fcf",
+]);
+
+/**
+ * Threshold text for triggered-alert notifications (bell and notifications
+ * page): ratios keep their "×" suffix, currency thresholds use
+ * formatAlertThreshold (market caps in millions of the ticker's currency).
+ */
+export function formatAlertNotificationValue(
+  indicator: string,
+  value: string,
+  ticker: string,
+  locale: string,
+): string {
+  if (RATIO_INDICATORS.has(indicator)) {
+    const number = parseFloat(value);
+    if (isNaN(number)) return value;
+    return `${number.toFixed(RATIO_MAX_DECIMALS)}×`;
+  }
+  return formatAlertThreshold(indicator, value, ticker, locale);
 }

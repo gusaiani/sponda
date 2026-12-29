@@ -79,21 +79,27 @@ function bcp47(locale: string): string {
 /** Format a number using the given locale's decimal/thousand conventions.
  * Hyphen-minus is replaced with an en-dash for a more typographic look. */
 export function formatNumber(n: number, digits: number, locale: string): string {
-  return n
-    .toLocaleString(bcp47(locale), {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    })
-    .replace("-", "–");
+  return formatNumberBetween(n, digits, digits, locale);
 }
 
 /** Format a number with up to `maxDigits` decimals, trimming trailing zeros
  * (12 → "12", 1.5 → "1,5" in Portuguese). Use it where a fixed decimal count
  * would pad values that are naturally whole. */
 export function formatNumberUpTo(n: number, maxDigits: number, locale: string): string {
+  return formatNumberBetween(n, 0, maxDigits, locale);
+}
+
+/** Format a number with at least `minDigits` and up to `maxDigits` decimals
+ * (0.5 → "0.50", 0.0045 → "0.0045" with 2 and 6). */
+export function formatNumberBetween(
+  n: number,
+  minDigits: number,
+  maxDigits: number,
+  locale: string,
+): string {
   return n
     .toLocaleString(bcp47(locale), {
-      minimumFractionDigits: 0,
+      minimumFractionDigits: minDigits,
       maximumFractionDigits: maxDigits,
     })
     .replace("-", "–");

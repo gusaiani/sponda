@@ -8,6 +8,7 @@ import { useAlertNotifications } from "../../../hooks/useAlertNotifications";
 import { usePendingReminders, useRemindersList } from "../../../hooks/useVisits";
 import { useTranslation } from "../../../i18n";
 import { localToday, logoUrl } from "../../../utils/format";
+import { formatAlertNotificationValue } from "../../../utils/alertThreshold";
 import "../../../styles/notifications-page.css";
 
 const ALERT_INDICATOR_LABELS: Record<string, string> = {
@@ -115,7 +116,12 @@ export default function NotificationsPage() {
                       {t("notifications.triggered_alert_text", {
                         indicator: indicatorLabel,
                         operator,
-                        threshold: notification.threshold,
+                        threshold: formatAlertNotificationValue(
+                          notification.indicator,
+                          notification.threshold,
+                          notification.ticker,
+                          currentLocale,
+                        ),
                       })}
                     </span>
                   </Link>
