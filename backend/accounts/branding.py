@@ -26,9 +26,9 @@ import re
 
 DEFAULT_BRANDING_LANGUAGE = "pt"
 
-POEMA_RETURN = "382,73%"
-IBOVESPA_RETURN = "209,40%"
-POEMA_PERIOD = "jan/2017-set/2026"
+POEMA_RETURN = "435,58%"
+IBOVESPA_RETURN = "179,12%"
+POEMA_PERIOD = "jan/2017-dez/2026"
 
 # An optional sign, integer digits with dots only between groups of three,
 # then optional decimal digits. Anchoring the dots to groups of three keeps an

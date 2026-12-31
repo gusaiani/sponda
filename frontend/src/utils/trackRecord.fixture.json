@@ -3,18 +3,18 @@
   "samples": [
     {
       "figures": {
-        "poemaReturn": "382,73%",
-        "ibovespaReturn": "209,40%",
-        "period": "jan/2017-set/2026"
+        "poemaReturn": "435,58%",
+        "ibovespaReturn": "179,12%",
+        "period": "jan/2017-dez/2026"
       },
       "lines": {
-        "pt": "Retorno acumulado da Poema: 382,73% vs Ibovespa: 209,40% (jan/2017-set/2026).",
-        "en": "Poema cumulative return: 382.73% vs Ibovespa: 209.40% (Jan 2017 to Sep 2026).",
-        "es": "Retorno acumulado de Poema: 382,73% vs Ibovespa: 209,40% (ene 2017 a sep 2026).",
-        "fr": "Rendement cumulé Poema : 382,73% vs Ibovespa : 209,40% (janv 2017 à sept 2026).",
-        "de": "Kumulative Rendite von Poema: 382,73% vs. Ibovespa: 209,40% (Jan 2017 bis Sep 2026).",
-        "it": "Rendimento cumulativo Poema: 382,73% vs Ibovespa: 209,40% (da gen 2017 a set 2026).",
-        "zh": "Poema 累计回报：382.73%，Ibovespa：209.40%（2017年1月至2026年9月）。"
+        "pt": "Retorno acumulado da Poema: 435,58% vs Ibovespa: 179,12% (jan/2017-dez/2026).",
+        "en": "Poema cumulative return: 435.58% vs Ibovespa: 179.12% (Jan 2017 to Dec 2026).",
+        "es": "Retorno acumulado de Poema: 435,58% vs Ibovespa: 179,12% (ene 2017 a dic 2026).",
+        "fr": "Rendement cumulé Poema : 435,58% vs Ibovespa : 179,12% (janv 2017 à déc 2026).",
+        "de": "Kumulative Rendite von Poema: 435,58% vs. Ibovespa: 179,12% (Jan 2017 bis Dez 2026).",
+        "it": "Rendimento cumulativo Poema: 435,58% vs Ibovespa: 179,12% (da gen 2017 a dic 2026).",
+        "zh": "Poema 累计回报：435.58%，Ibovespa：179.12%（2017年1月至2026年12月）。"
       }
     },
     {
