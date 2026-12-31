@@ -12,6 +12,6 @@
  * that shape.
  */
 
-export const POEMA_RETURN = "382,73%";
-export const IBOVESPA_RETURN = "209,40%";
-export const POEMA_PERIOD = "jan/2017-set/2026";
+export const POEMA_RETURN = "435,58%";
+export const IBOVESPA_RETURN = "179,12%";
+export const POEMA_PERIOD = "jan/2017-dez/2026";
